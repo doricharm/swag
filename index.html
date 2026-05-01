@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Kanana 프로토타입</title>
+<link rel="preconnect" href="https://fastly.jsdelivr.net">
+<style>
+  @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
+
+  :root {
+    --gray000a: rgba(0,0,0,0.03);
+    --gray070a: rgba(0,0,0,0.06);
+    --gray100a: rgba(0,0,0,0.08);
+    --gray200a: rgba(0,0,0,0.14);
+    --gray500s: #949494;
+    --gray520s: #888;
+    --gray550s: #767676;
+    --gray570s: #696969;
+    --gray600s: #595959;
+    --gray900s: #191919;
+    --gray990s: #000;
+    --gray075s: #f0f0f0;
+    --white001s: #ffffff;
+    --white002s: #ffffff;
+    --white003s: #ffffff;
+    --blue200s: #c4d8e7;
+    --blue250a: rgba(144,172,193,0.3);
+    --yellow500s: #fee500;
+    --me-badge: #4A525C;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #1f1f1f;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    color: #fff;
+  }
+
+  .header { text-align:center; margin-bottom:16px; }
+  .header h1 { font-size:20px; font-weight:700; margin-bottom:6px; }
+  .header p { font-size:12px; opacity:0.55; }
+
+  .controls {
+    display:flex; gap:8px; align-items:center; margin-bottom:14px; flex-wrap:wrap; justify-content:center;
+  }
+  .btn {
+    background:#3a3a3a; color:#fff; border:none; padding:9px 16px;
+    border-radius:18px; font-size:13px; font-weight:500; cursor:pointer;
+    font-family:inherit; transition:all 0.15s;
+  }
+  .btn:hover { background:#4a4a4a; }
+  .btn.primary { background:#fee500; color:#191919; }
+  .btn.primary:hover { background:#ffea30; }
+  .step-indicator { font-size:12px; opacity:0.7; min-width:70px; text-align:center; }
+
+  .progress-bar {
+    width:393px; max-width:100%; height:3px; background:#2a2a2a;
+    border-radius:2px; margin-bottom:14px; overflow:hidden;
+  }
+  .progress-fill { height:100%; background:#fee500; width:0%; transition:width 0.3s linear; }
+
+  /* Phone Frame */
+  .phone-frame {
+    width:393px; height:852px;
+    border-radius:48px; background:#000;
+    padding:8px;
+    box-shadow:0 25px 70px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04);
+    position:relative;
+  }
+  .screen-container {
+    width:100%; height:100%;
+    border-radius:42px; overflow:hidden; position:relative;
+    background: linear-gradient(200.7deg, #c4d8e7 25.9%, #bfd0dd 40.4%, #ccd5da 69.7%, #c8c3e1 98.9%);
+  }
+
+  /* Background blur effect */
+  .bg-effect {
+    position:absolute; inset:0; pointer-events:none; overflow:hidden;
+  }
+  .bg-effect::before, .bg-effect::after, .bg-effect span {
+    content:''; position:absolute; border-radius:50%; filter:blur(75px); opacity:0.55;
+  }
+  .bg-effect::before {
+    width:600px; height:600px;
+    background: radial-gradient(circle, #ffaad0 0%, transparent 65%);
+    top:140px; left:-180px;
+  }
+  .bg-effect::after {
+    width:550px; height:550px;
+    background: radial-gradient(circle, #aac6ee 0%, transparent 65%);
+    top:380px; right:-180px;
+  }
+  .bg-effect span {
+    position:absolute; width:500px; height:500px;
+    background: radial-gradient(circle, #b8a8e8 0%, transparent 65%);
+    bottom:-100px; left:50%; transform:translateX(-50%);
+    display:block;
+  }
+
+  /* Screen */
+  .screen {
+    position:absolute; inset:0; display:none;
+    flex-direction:column; z-index:1;
+  }
+  .screen.active { display:flex; animation:fadeIn 0.35s ease; }
+  @keyframes fadeIn {
+    from { opacity:0; }
+    to { opacity:1; }
+  }
+
+  /* Top bar */
+  .top-bar {
+    background: rgba(196,216,231,0.95);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index:5; flex-shrink:0;
+  }
+  .status-bar {
+    height:53px; display:flex; align-items:flex-end;
+    justify-content:space-between; padding:0 30px 4px;
+    color:#000;
+  }
+  .status-time {
+    font-family:'SF Pro Text', -apple-system, sans-serif;
+    font-size:17px; font-weight:600; letter-spacing:-0.408px;
+    width:54px; text-align:center;
+  }
+  .status-icons { display:flex; align-items:center; gap:5px; height:13px; }
+  .status-icons svg { display:block; }
+
+  .gnb {
+    height:44px; position:relative;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 16px;
+  }
+  .gnb-icon {
+    width:24px; height:24px;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .gnb-right { display:flex; gap:0; }
+  .gnb-right .gnb-icon { padding:10px 4px; box-sizing:content-box; width:24px; height:24px; }
+  .gnb-title {
+    position:absolute; left:50%; top:50%;
+    transform:translate(-50%,-50%);
+    font-family:'Pretendard', sans-serif;
+    font-size:17px; font-weight:700; color:#191919;
+    white-space:nowrap;
+  }
+
+  /* Content area */
+  .content {
+    flex:1; overflow-y:auto; overflow-x:hidden;
+    position:relative;
+    -webkit-overflow-scrolling:touch;
+  }
+  .content::-webkit-scrollbar { display:none; }
+
+  /* Feed pill (대화시작) */
+  .feed-pill {
+    background: var(--blue250a);
+    color:#191919;
+    font-size:12px; font-weight:500;
+    padding:7px 10px; border-radius:14px;
+    line-height:1.14;
+  }
+  .feed-pill-wrap {
+    text-align:center; padding-top:16px;
+  }
+
+  /* User bubble (yellow) */
+  .user-bubble-wrap {
+    display:flex; justify-content:flex-end;
+    padding:0 8px; margin-top:12px; position:relative;
+  }
+  .user-bubble {
+    background: var(--yellow500s);
+    border-radius:16px;
+    padding:8px 13px;
+    max-width:258px;
+    font-size:16px; line-height:1.68;
+    color:#191919;
+    position:relative;
+    font-family:'Pretendard', sans-serif; font-weight:400;
+  }
+  .user-bubble::after {
+    content:''; position:absolute;
+    right:-8px; top:4px;
+    width:9px; height:18px;
+    background: var(--yellow500s);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  /* AI message */
+  .ai-message {
+    margin: 16px 12px 0;
+  }
+  .ai-profile {
+    display:flex; align-items:center; gap:8px;
+    margin-bottom:8px;
+  }
+  .ai-avatar {
+    width:32px; height:32px; border-radius:12px;
+    background: linear-gradient(135deg, #ff5caa 0%, #ff287d 17%, #ff327b 53%, #ff4d75 62%, #ff796d 79%, #ffa066 88%);
+    border:1px solid var(--gray000a);
+    display:flex; align-items:center; justify-content:center;
+    color:white; flex-shrink:0;
+    overflow:hidden; position:relative;
+  }
+  .ai-avatar svg { width:20px; height:20px; }
+  .ai-name {
+    font-size:14px; font-weight:500; opacity:0.85;
+    color:#000; line-height:1.33;
+  }
+
+  .ai-bubble {
+    background: var(--white003s);
+    border-radius:16px;
+    box-shadow: 0 0 2px var(--gray200a);
+    padding:13px 0 15px;
+    overflow:hidden;
+  }
+  .ai-text {
+    padding: 0 15px;
+    font-size:16px; line-height:1.68;
+    color:#191919;
+    font-family:'Pretendard', sans-serif; font-weight:400;
+    white-space: pre-wrap;
+  }
+  .ai-text.bold { font-weight:700; }
+  .ai-spacer { height:16px; }
+  .ai-spacer.s8 { height:8px; }
+  .ai-spacer.s5 { height:5px; }
+  .ai-spacer.s20 { height:20px; }
+
+  .action-btns {
+    padding-left:15px;
+    display:flex; gap:8px; align-items:center;
+    height:42px;
+  }
+  .chip {
+    height:36px;
+    background: var(--white003s);
+    border:1px solid var(--gray100a);
+    border-radius:18px;
+    padding:8px 12px;
+    font-size:14px; font-weight:500;
+    color: var(--gray600s);
+    line-height:1.33;
+    cursor:pointer;
+    display:inline-flex; align-items:center; gap:4px;
+    transition:transform 0.1s;
+    font-family:'Pretendard', sans-serif;
+  }
+  .chip:active { transform:scale(0.97); }
+  .chip.disabled {
+    background: var(--gray075s);
+    color: var(--gray600s);
+    cursor: not-allowed;
+  }
+  .chip.highlight {
+    animation: chipPulse 1.6s infinite;
+  }
+  @keyframes chipPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(254,229,0,0.6); }
+    50% { box-shadow: 0 0 0 8px rgba(254,229,0,0); }
+  }
+
+  /* Action & source row (like/dislike) */
+  .action-source {
+    padding: 3px 15px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+  }
+  .feedback-row { display:flex; gap:8px; }
+  .feedback-btn {
+    width:36px; height:36px; border-radius:50%;
+    border:1px solid var(--gray100a);
+    background: white;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  .feedback-btn svg { width:20px; height:20px; }
+
+  /* Input bar (default) */
+  .input-set {
+    padding:8px;
+    flex-shrink:0;
+    background: var(--white001s);
+  }
+  .input-set.gradient-bg {
+    background: linear-gradient(to bottom, rgba(196,216,231,0) 4%, var(--blue200s));
+  }
+  .input-bar {
+    background: rgba(0,0,0,0.06);
+    border-radius:42px;
+    padding: 9px 16px;
+    display:flex; align-items:center; gap:8px;
+    min-height:42px;
+  }
+  .input-placeholder {
+    flex:1;
+    font-size:16px;
+    color: rgba(0,0,0,0.3);
+    line-height:1.5;
+  }
+  .send-btn {
+    width:34px; height:34px;
+    background: var(--gray070a);
+    border-radius:50%;
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* Floating input (white pill) */
+  .input-set-floating {
+    padding: 8px;
+    background: transparent;
+    flex-shrink:0;
+  }
+  .input-floating {
+    background: rgba(255,255,255,0.96);
+    border:1px solid var(--white002s);
+    border-radius: 26px;
+    padding: 10px 10px 10px 18px;
+    display:flex; align-items:center; gap:8px;
+    box-shadow: 0 0 12px 2px rgba(196,216,231,0.4);
+    min-height:50px;
+  }
+  .input-floating .input-placeholder {
+    color: rgba(0,0,0,0.4);
+  }
+  .input-floating .send-btn {
+    width:32px; height:32px;
+  }
+
+  /* Analysis-disabled input */
+  .input-floating.disabled .input-placeholder {
+    color: var(--gray570s);
+    display:flex; align-items:center; gap:8px;
+    opacity:1;
+  }
+  .input-floating.disabled .alert-icon {
+    width:16px; height:16px; flex-shrink:0;
+  }
+  .send-btn.stop {
+    background: var(--yellow500s) !important;
+    position:relative;
+  }
+  .send-btn.stop::after {
+    content:''; width:10px; height:10px; background:#191919; border-radius:1.8px;
+  }
+
+  .home-indicator {
+    height:34px; flex-shrink:0;
+    background: var(--white001s);
+    display:flex; align-items:flex-end; justify-content:center;
+    padding-bottom:8px;
+  }
+  .home-indicator.transparent { background: transparent; }
+  .home-indicator.blue-bg { background: var(--blue200s); }
+  .home-indicator::after {
+    content:''; width:134px; height:5px;
+    background:#000; border-radius:100px;
+  }
+
+  /* Bottom sheet */
+  .sheet-overlay {
+    position:absolute; inset:0;
+    background: rgba(0,0,0,0.5);
+    z-index:10; display:none;
+    animation: fadeIn 0.3s ease;
+  }
+  .sheet-overlay.active { display:block; }
+
+  .bottom-sheet {
+    position:absolute; bottom:0; left:0; right:0;
+    background: white;
+    border-radius:16px 16px 0 0;
+    z-index:11;
+    transform:translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    display:flex; flex-direction:column;
+    overflow:hidden;
+  }
+  .bottom-sheet.open { transform:translateY(0); }
+  .bottom-sheet.full { height: 579px; }
+  .bottom-sheet.medium { height: 528px; }
+
+  .sheet-handler {
+    height:20px; display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .sheet-handler::after {
+    content:''; width:36px; height:4px;
+    background: var(--gray500s); border-radius:2px;
+  }
+
+  /* Sheet 2: Search input area */
+  .sheet-search {
+    height:50px;
+    padding: 3px 58px 4px 16px;
+    flex-shrink:0;
+    position:relative;
+  }
+  .search-input {
+    height:43px;
+    border:1px solid var(--gray100a);
+    border-radius: 21.5px;
+    padding: 10px 12px 10px 42px;
+    background:#fff;
+    display:flex; align-items:center;
+    color: var(--gray520s);
+    font-size:15px;
+  }
+  .search-icon {
+    position:absolute; left:26px; top:13px;
+    width:24px; height:24px;
+  }
+
+  /* Picker (selected chats) */
+  .picker-area {
+    padding:4px 16px 6px;
+    display:flex; gap:0;
+    flex-shrink:0;
+    border-bottom:none;
+  }
+  .picker-divider {
+    height:1px;
+    background: rgba(0,0,0,0.05);
+    margin: 0 17px;
+    flex-shrink:0;
+  }
+  .picker-item {
+    width:56px; flex-shrink:0;
+    text-align:center;
+    padding-top:4px;
+    position:relative;
+  }
+  .picker-avatar {
+    width:46px; height:46px;
+    border-radius:16px;
+    margin: 0 auto;
+    background-size:cover; background-position:center;
+    overflow:hidden; position:relative;
+  }
+  .picker-avatar.junpyo {
+    background: linear-gradient(135deg, #f5e6d3, #e8c5a0);
+  }
+  .picker-avatar.junpyo::after {
+    content:'';
+    position:absolute; inset:18% 25% 0 25%;
+    background:#3d2817; border-radius:50% 50% 0 0;
+  }
+  .picker-name {
+    font-size:16px; font-weight:500;
+    color:#191919; line-height:16px;
+    margin-top:5px; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap;
+    max-width:36px; margin-left:auto; margin-right:auto;
+  }
+  .picker-delete {
+    position:absolute;
+    top:9.88%; right:0;
+    width:17px; height:17px;
+    background:#5e646a; opacity:0.8;
+    border-radius:13px;
+    display:flex; align-items:center; justify-content:center;
+    color:white; font-size:11px; cursor:pointer;
+    line-height:1;
+  }
+  .picker-delete::before { content:'×'; font-weight:300; font-size:14px; }
+
+  /* Chat list */
+  .chat-list {
+    flex:1; overflow-y:auto;
+    overflow-x:hidden;
+  }
+  .chat-list::-webkit-scrollbar { display:none; }
+
+  .chat-item {
+    height:76px; display:flex; align-items:center;
+    padding: 0 18px 0 16px;
+    gap: 11px;
+    cursor:pointer;
+    background:#fff;
+    position:relative;
+  }
+  .chat-item:active { background:#fafafa; }
+  .chat-avatar {
+    width:50px; height:50px;
+    border-radius:18px;
+    flex-shrink:0;
+    background-size:cover; background-position:center;
+    position:relative; overflow:hidden;
+  }
+  .chat-avatar.lhn { background: linear-gradient(135deg,#fdb7d3,#f582ad); }
+  .chat-avatar.lhn::after { content:''; position:absolute; inset:25% 30% 0 30%; background:#2a1810; border-radius:50% 50% 0 0; }
+  .chat-avatar.jun { background: linear-gradient(135deg, #f5e6d3, #e8c5a0); }
+  .chat-avatar.jun::after { content:''; position:absolute; inset:25% 30% 0 30%; background:#3d2817; border-radius:50% 50% 0 0; }
+  .chat-avatar.mom { background: linear-gradient(135deg,#a8e6a3,#7ac974); }
+  .chat-avatar.mom::after { content:'🌿'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:26px; }
+  .chat-avatar.dong { background: #ddd; display:grid; grid-template-columns:1fr 1fr; gap:1px; }
+  .chat-avatar.dong span { background: linear-gradient(135deg,#c5d4e0,#9bb3c8); }
+  .chat-avatar.dong span:nth-child(1){ background: linear-gradient(135deg,#fdb7d3,#f582ad);}
+  .chat-avatar.dong span:nth-child(2){ background: linear-gradient(135deg,#a8e6a3,#7ac974);}
+  .chat-avatar.dong span:nth-child(3){ background: linear-gradient(135deg, #f5e6d3, #e8c5a0);}
+  .chat-avatar.dong span:nth-child(4){ background: linear-gradient(135deg,#ffd966,#f0b840);}
+  .chat-avatar.dh {
+    background: linear-gradient(135deg,#7eb8e8,#5a98d4);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .chat-avatar.dh::after { content:'💬'; font-size:24px; }
+  .chat-avatar.tan {
+    background: linear-gradient(135deg,#7ac74a,#5da832);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .chat-avatar.tan::after { content:'🏃'; font-size:24px; }
+
+  .chat-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .chat-title-row {
+    display:flex; align-items:center; gap:4px;
+    height:19px;
+  }
+  .chat-title-text {
+    font-size:16px; font-weight:500; color:#191919;
+    line-height:16px;
+    white-space:nowrap;
+  }
+  .chat-count {
+    font-size:16px; font-weight:500; color:#191919;
+    opacity:0.5; line-height:16px;
+  }
+  .chat-preview {
+    font-size:13px; color: var(--gray550s);
+    line-height:16px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    max-width: 220px;
+  }
+  .badge-me {
+    width:16px; height:16px;
+    background: var(--me-badge);
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    color:white; font-size:9px; font-weight:700;
+    flex-shrink:0;
+  }
+  .badge-team {
+    width:16px; height:16px;
+    background:#4a90e2;
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    color:white; font-size:9px; font-weight:700;
+    flex-shrink:0;
+  }
+  .badge-pin, .badge-alarm {
+    width:12px; height:12px;
+    opacity:0.5;
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:10px;
+  }
+
+  .chat-checkbox {
+    width:22px; height:22px;
+    flex-shrink:0;
+    border-radius:50%;
+    border: 1.5px solid #d0d0d0;
+    background:#fff;
+    transition:all 0.15s;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .chat-item.selected .chat-checkbox {
+    background: var(--yellow500s);
+    border-color: var(--yellow500s);
+  }
+  .chat-item.selected .chat-checkbox::after {
+    content:'✓';
+    color:#191919; font-weight:800; font-size:13px;
+    line-height:1;
+  }
+
+  /* Friends section */
+  .friends-section { background:#fff; }
+  .friends-header {
+    padding: 12px 16px 10px;
+    background:#fff;
+    border-top: 1px solid #f0f0f0;
+  }
+  .friends-header-text {
+    font-size:13px; color: var(--gray600s);
+  }
+  .friend-item {
+    height:56px;
+    display:flex; align-items:center;
+    padding: 0 16px;
+    gap: 12px;
+    background:#fff;
+    cursor:pointer;
+  }
+  .friend-avatar {
+    width:41px; height:41px;
+    border-radius:14px;
+    background: linear-gradient(135deg,#c5d4e0,#9bb3c8);
+    flex-shrink:0;
+  }
+  .friend-avatar.f1 { background: linear-gradient(135deg,#fdb7d3,#f582ad); }
+  .friend-avatar.f2 { background: linear-gradient(135deg,#7eb8e8,#5a98d4); }
+  .friend-avatar.f3 { background: linear-gradient(135deg,#ffd966,#f0b840); }
+  .friend-avatar.f4 { background: linear-gradient(135deg,#a8e6a3,#7ac974); }
+  .friend-avatar.f5 { background: linear-gradient(135deg,#c0a8e8,#9b7fd4); }
+  .friend-name {
+    flex:1;
+    font-size:16px; color:#191919; line-height:19px;
+  }
+  .friend-checkbox { width:22px; height:22px; }
+
+  /* Bottom CTA in sheet */
+  .sheet-cta {
+    padding:16px;
+    border-top: 1px solid var(--gray000a);
+    background:#fff;
+    flex-shrink:0;
+  }
+  .cta-yellow {
+    width:100%; height:46px;
+    background: var(--yellow500s);
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; font-weight:500; color:#191919;
+    border:none; cursor:pointer;
+    font-family:'Pretendard', sans-serif;
+    line-height:1;
+  }
+  .cta-yellow:disabled {
+    background: #e5e5e5; color: #aaa; cursor:not-allowed;
+  }
+  .sheet-cta-home {
+    height:34px; background:#fff;
+    display:flex; align-items:flex-end; justify-content:center;
+    padding-bottom:8px;
+  }
+  .sheet-cta-home::after {
+    content:''; width:134px; height:5px; background:#000; border-radius:100px;
+  }
+
+  /* Sheet 4: 분석 범위 설정 */
+  .sheet-nav {
+    height:44px;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+    background:#fff;
+  }
+  .sheet-nav-title {
+    font-size:16px; font-weight:700; color:#191919;
+    line-height:1.52;
+  }
+  .sheet-row {
+    height:30px;
+    padding: 0 16px;
+    display:flex; align-items:center; gap:10px;
+    background:#fff;
+    flex-shrink:0;
+  }
+  .sheet-row .row-icon {
+    width:24px; height:24px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    color:#191919;
+  }
+  .sheet-row .row-text {
+    flex:1; font-size:16px; color:#191919; line-height:1.68;
+  }
+  .sheet-row .row-text strong { font-weight:700; }
+  .sheet-row .row-arrow {
+    width:14px; height:13px;
+    color: var(--gray500s);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .sheet-divider {
+    padding:16px;
+    flex-shrink:0;
+  }
+  .sheet-divider.indent {
+    padding: 16px 16px 16px 50px;
+  }
+  .sheet-divider hr {
+    border:none; border-top:1px solid #eeeeee;
+  }
+  .sheet-date-row {
+    padding: 0 16px 0 50px;
+    display:flex; align-items:center; gap:12px;
+    height:30px;
+    flex-shrink:0;
+  }
+  .sheet-date-row > div {
+    flex:1; font-size:16px; color:#191919; line-height:1.68;
+  }
+  .sheet-date-row .dash { flex:0 0 auto; }
+  .sheet-notice {
+    padding: 0 16px;
+    flex-shrink:0;
+  }
+  .sheet-notice-inner {
+    background: #f9f9f9;
+    border-radius:12px;
+    padding: 16px;
+  }
+  .sheet-notice ul {
+    list-style: disc;
+    padding-left: 22.5px;
+    font-size:15px; color: var(--gray600s);
+    line-height: 1.52;
+  }
+  .sheet-notice li { margin-bottom: 0; }
+
+  /* Empty profile (loading screens) */
+  .loading-profile {
+    display:flex; align-items:center; gap:8px;
+    padding: 16px 12px 0;
+  }
+  .loading-profile .ai-avatar { width:32px; height:32px; }
+  .loading-profile .ai-name {
+    font-size:14px; font-weight:500; opacity:0.85;
+  }
+
+  /* Tap indicator (auto-play) */
+  .tap-indicator {
+    position:absolute;
+    width:42px; height:42px;
+    border-radius:50%;
+    background: rgba(254,229,0,0.5);
+    border:2px solid #fee500;
+    pointer-events:none;
+    z-index:200;
+    transform:translate(-50%,-50%) scale(0);
+    opacity:0;
+  }
+  .tap-indicator.active {
+    animation: tapAnim 0.7s ease-out;
+  }
+  @keyframes tapAnim {
+    0% { transform:translate(-50%,-50%) scale(0); opacity:0; }
+    25% { transform:translate(-50%,-50%) scale(1); opacity:1; }
+    100% { transform:translate(-50%,-50%) scale(1.8); opacity:0; }
+  }
+
+  /* Footer */
+  .footer-info {
+    margin-top:24px; max-width:600px;
+    text-align:center; font-size:11px; opacity:0.45;
+    line-height:1.6;
+  }
+
+  @media (max-width: 440px) {
+    .phone-frame { transform: scale(0.92); transform-origin: top center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Kanana — Figma 디자인 그대로 구현</h1>
+  <p>실제 12개 화면을 텍스트·색상·레이아웃 그대로 옮긴 인터랙티브 프로토타입</p>
+</div>
+
+<div class="controls">
+  <button class="btn primary" id="autoBtn">▶ 자동 재생 (Happy Path)</button>
+  <button class="btn" id="prevBtn">◀ 이전</button>
+  <span class="step-indicator" id="stepInd">1 / 7</span>
+  <button class="btn" id="nextBtn">다음 ▶</button>
+  <button class="btn" id="resetBtn">↻ 처음부터</button>
+  <button class="btn" id="errorBtn">⚠ 에러 분기 보기</button>
+  <button class="btn" id="emptyBtn">∅ 분석불가 분기</button>
+</div>
+
+<div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+<div class="phone-frame">
+  <div class="screen-container" id="container">
+    <div class="bg-effect"><span></span></div>
+
+    <!-- ============================================================
+         화면 1 (1:3063) — 사용자 질문 + AI 첫 응답
+    ============================================================ -->
+    <div class="screen active" data-screen="1">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none">
+              <!-- Signal -->
+              <rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/>
+              <rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/>
+              <rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/>
+              <rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/>
+              <!-- Wifi -->
+              <path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/>
+              <path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/>
+              <circle cx="34" cy="11" r="1" fill="#000"/>
+              <!-- Battery -->
+              <rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/>
+              <rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/>
+              <rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/>
+            </svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+            </div>
+            <div class="gnb-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="feed-pill-wrap">
+          <span class="feed-pill">새로운 주제로 대화를 시작할게요.</span>
+        </div>
+
+        <div class="user-bubble-wrap">
+          <div class="user-bubble">내가 남친한테 뭘 그렇게 잘못한건데?</div>
+        </div>
+
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar">
+              <svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg>
+            </div>
+            <div class="ai-name">Kanana</div>
+          </div>
+          <div class="ai-bubble">
+            <div class="ai-text">갈등이 있었나요? 제가 남자친구분과의 최근 채팅을 분석해서 정확한 진단을 드릴 수 있어요. 남자친구와 채팅을 나눈 채팅방을 선택해주세요.</div>
+            <div class="ai-spacer"></div>
+            <div class="action-btns">
+              <div class="chip highlight" id="screen1-cta">채팅방 선택하기</div>
+            </div>
+            <div class="ai-spacer s20"></div>
+            <div class="action-source">
+              <div class="feedback-row">
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></svg></div>
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><g transform="rotate(180 10 10)"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></g></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-set">
+        <div class="input-bar">
+          <div class="input-placeholder">카나나에게 물어보세요</div>
+          <div class="send-btn">
+            <svg width="14" height="16" viewBox="0 0 14 16" fill="none"><path d="M7 14 L7 2 M2 7 L7 2 L12 7" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+
+    <!-- ============================================================
+         화면 2 (1:3094) — Bottom Sheet 열림 (선택 전)
+    ============================================================ -->
+    <div class="screen" data-screen="2">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none">
+              <rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/>
+              <path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/>
+              <rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/>
+            </svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content" style="opacity:0.6;">
+        <div class="feed-pill-wrap"><span class="feed-pill">새로운 주제로 대화를 시작할게요.</span></div>
+        <div class="user-bubble-wrap"><div class="user-bubble">내가 남친한테 뭘 그렇게 잘못한건데?</div></div>
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-overlay active"></div>
+      <div class="bottom-sheet full open" id="sheet2">
+        <div class="sheet-handler"></div>
+        <div class="sheet-search">
+          <div class="search-input">친구, 채팅방 검색 (초성 가능)</div>
+          <div class="search-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#888" stroke-width="2"/><path d="M16 16 L20 20" stroke="#888" stroke-width="2" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+
+        <div class="picker-area">
+          <div class="picker-item">
+            <div class="picker-avatar junpyo"></div>
+            <div class="picker-name">준🫶</div>
+            <div class="picker-delete"></div>
+          </div>
+        </div>
+        <div class="picker-divider"></div>
+
+        <div class="chat-list" id="chatList2">
+          <div class="chat-item" data-chat="이하나">
+            <div class="chat-avatar lhn"></div>
+            <div class="chat-info">
+              <div class="chat-title-row">
+                <div class="badge-me">나</div>
+                <div class="chat-title-text">이하나</div>
+                <div class="badge-pin">📌</div>
+              </div>
+              <div class="chat-preview">오늘의 장보기 목록</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item" data-chat="준🫶" id="boyfriend2">
+            <div class="chat-avatar jun"></div>
+            <div class="chat-info">
+              <div class="chat-title-row">
+                <div class="chat-title-text">준🫶</div>
+                <div class="badge-pin">📌</div>
+              </div>
+              <div class="chat-preview">오늘은 그만하자..지친다.</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item" data-chat="마미">
+            <div class="chat-avatar mom"></div>
+            <div class="chat-info">
+              <div class="chat-title-row"><div class="chat-title-text">마미</div></div>
+              <div class="chat-preview">사랑해 우리 딸 오늘도 좋은 하루 보내~~</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item" data-chat="동기방">
+            <div class="chat-avatar dong"><span></span><span></span><span></span><span></span></div>
+            <div class="chat-info">
+              <div class="chat-title-row">
+                <div class="chat-title-text">동기방</div>
+                <div class="chat-count">24</div>
+              </div>
+              <div class="chat-preview">ㅋㅋㅋㅋㅋ</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item" data-chat="디에이치방배 예비입주자 모임">
+            <div class="chat-avatar dh"></div>
+            <div class="chat-info">
+              <div class="chat-title-row">
+                <div class="chat-title-text" style="max-width:170px; overflow:hidden; text-overflow:ellipsis;">디에이치방배 예비입주자 모임</div>
+                <div class="chat-count">200</div>
+                <div class="badge-alarm">🔕</div>
+              </div>
+              <div class="chat-preview">일조량은 만족하는 편입니다</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item" data-chat="탄천 러닝함께해요">
+            <div class="chat-avatar tan"></div>
+            <div class="chat-info">
+              <div class="chat-title-row">
+                <div class="badge-team">팀</div>
+                <div class="chat-title-text">탄천 러닝함께해요</div>
+                <div class="chat-count">34</div>
+              </div>
+              <div class="chat-preview">러닝이 최고죠~!</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+
+          <div class="friends-section">
+            <div class="friends-header"><span class="friends-header-text">친구</span></div>
+            <div class="friend-item"><div class="friend-avatar f1"></div><div class="friend-name">우리집 기둥~</div><div class="chat-checkbox friend-checkbox"></div></div>
+            <div class="friend-item"><div class="friend-avatar f2"></div><div class="friend-name">강두희</div><div class="chat-checkbox friend-checkbox"></div></div>
+            <div class="friend-item"><div class="friend-avatar f3"></div><div class="friend-name">가도연</div><div class="chat-checkbox friend-checkbox"></div></div>
+            <div class="friend-item"><div class="friend-avatar f4"></div><div class="friend-name">강수진</div><div class="chat-checkbox friend-checkbox"></div></div>
+            <div class="friend-item"><div class="friend-avatar f5"></div><div class="friend-name">강수진</div><div class="chat-checkbox friend-checkbox"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         화면 3 (1:3301) — 선택 완료 + 노란 CTA
+    ============================================================ -->
+    <div class="screen" data-screen="3">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content" style="opacity:0.6;">
+        <div class="feed-pill-wrap"><span class="feed-pill">새로운 주제로 대화를 시작할게요.</span></div>
+        <div class="user-bubble-wrap"><div class="user-bubble">내가 남친한테 뭘 그렇게 잘못한건데?</div></div>
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-overlay active"></div>
+      <div class="bottom-sheet full open">
+        <div class="sheet-handler"></div>
+        <div class="sheet-search">
+          <div class="search-input">친구, 채팅방 검색 (초성 가능)</div>
+          <div class="search-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#888" stroke-width="2"/><path d="M16 16 L20 20" stroke="#888" stroke-width="2" stroke-linecap="round"/></svg></div>
+        </div>
+
+        <div class="picker-area">
+          <div class="picker-item">
+            <div class="picker-avatar jun"></div>
+            <div class="picker-name">준🫶</div>
+            <div class="picker-delete"></div>
+          </div>
+        </div>
+        <div class="picker-divider"></div>
+
+        <div class="chat-list">
+          <div class="chat-item" data-chat="이하나">
+            <div class="chat-avatar lhn"></div>
+            <div class="chat-info">
+              <div class="chat-title-row"><div class="badge-me">나</div><div class="chat-title-text">이하나</div><div class="badge-pin">📌</div></div>
+              <div class="chat-preview">오늘의 장보기 목록</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item selected">
+            <div class="chat-avatar jun"></div>
+            <div class="chat-info">
+              <div class="chat-title-row"><div class="chat-title-text">준🫶</div><div class="badge-pin">📌</div></div>
+              <div class="chat-preview">오늘은 그만하자..지친다.</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item">
+            <div class="chat-avatar mom"></div>
+            <div class="chat-info">
+              <div class="chat-title-row"><div class="chat-title-text">마미</div></div>
+              <div class="chat-preview">사랑해 우리 딸 오늘도 좋은 하루 보내~~</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item">
+            <div class="chat-avatar dong"><span></span><span></span><span></span><span></span></div>
+            <div class="chat-info">
+              <div class="chat-title-row"><div class="chat-title-text">동기방</div><div class="chat-count">24</div></div>
+              <div class="chat-preview">ㅋㅋㅋㅋㅋ</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+          <div class="chat-item">
+            <div class="chat-avatar dh"></div>
+            <div class="chat-info">
+              <div class="chat-title-row"><div class="chat-title-text" style="max-width:170px; overflow:hidden; text-overflow:ellipsis;">디에이치방배 예비입주자 모임</div><div class="chat-count">200</div><div class="badge-alarm">🔕</div></div>
+              <div class="chat-preview">일조량은 만족하는 편입니다</div>
+            </div>
+            <div class="chat-checkbox"></div>
+          </div>
+
+          <div class="friends-section">
+            <div class="friends-header"><span class="friends-header-text">친구</span></div>
+            <div class="friend-item"><div class="friend-avatar f1"></div><div class="friend-name">우리집 기둥~</div><div class="chat-checkbox friend-checkbox"></div></div>
+            <div class="friend-item"><div class="friend-avatar f2"></div><div class="friend-name">강두희</div><div class="chat-checkbox friend-checkbox"></div></div>
+            <div class="friend-item"><div class="friend-avatar f3"></div><div class="friend-name">가도연</div><div class="chat-checkbox friend-checkbox"></div></div>
+          </div>
+        </div>
+
+        <div class="sheet-cta">
+          <button class="cta-yellow" id="screen3-cta">1개 채팅방 선택하기</button>
+        </div>
+        <div class="sheet-cta-home"></div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         화면 4 (1:3515) — 분석 범위 설정 시트
+    ============================================================ -->
+    <div class="screen" data-screen="4">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content" style="opacity:0.6;">
+        <div class="feed-pill-wrap"><span class="feed-pill">새로운 주제로 대화를 시작할게요.</span></div>
+        <div class="user-bubble-wrap"><div class="user-bubble">내가 남친한테 뭘 그렇게 잘못한건데?</div></div>
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sheet-overlay active"></div>
+      <div class="bottom-sheet medium open">
+        <div class="sheet-handler"></div>
+        <div class="sheet-nav"><div class="sheet-nav-title">분석 범위 설정</div></div>
+        <div style="height:16px; flex-shrink:0;"></div>
+
+        <div class="sheet-row">
+          <div class="row-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="row-text"><strong>준🫶</strong>과의 채팅방</div>
+        </div>
+
+        <div class="sheet-divider"><hr></div>
+
+        <div class="sheet-row">
+          <div class="row-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="2" stroke="#191919" stroke-width="2"/><line x1="16" y1="2" x2="16" y2="6" stroke="#191919" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="2" x2="8" y2="6" stroke="#191919" stroke-width="2" stroke-linecap="round"/><line x1="3" y1="10" x2="21" y2="10" stroke="#191919" stroke-width="2"/></svg>
+          </div>
+          <div class="row-text">최근 7일</div>
+          <div class="row-arrow">
+            <svg width="14" height="13" viewBox="0 0 14 13" fill="none"><path d="M3 4 L7 8 L11 4" stroke="#949494" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+
+        <div class="sheet-divider indent"><hr></div>
+
+        <div class="sheet-date-row">
+          <div>2026. 5. 4</div>
+          <div class="dash">-</div>
+          <div>2026. 5. 11</div>
+        </div>
+
+        <div class="sheet-divider"><hr></div>
+
+        <div class="sheet-notice">
+          <div class="sheet-notice-inner">
+            <ul>
+              <li>오픈채팅, 비밀채팅과 채널채팅은 분석에서 제외돼요.</li>
+              <li>선택한 채팅만 분석에 활용되며, 분석 후 채팅 내용은 저장되지 않아요.</li>
+              <li>채팅을 이어갈 때 AI가 선택한 채팅방의 채팅 내역을 다시 확인할 수 있어요.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div style="flex:1; min-height:16px;"></div>
+
+        <div class="sheet-cta">
+          <button class="cta-yellow" id="screen4-cta">분석 시작</button>
+        </div>
+        <div class="sheet-cta-home"></div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         화면 5 (1:3596) — 채팅 분석 중
+    ============================================================ -->
+    <div class="screen" data-screen="5">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="loading-profile">
+          <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+          <div class="ai-name">채팅 분석 중</div>
+        </div>
+      </div>
+      <div class="input-set-floating">
+        <div class="input-floating disabled">
+          <div class="alert-icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#696969" stroke-width="1.5"/><path d="M8 5 V8.5" stroke="#696969" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="0.8" fill="#696969"/></svg>
+          </div>
+          <div class="input-placeholder">분석중에는 메시지를 보낼 수 없어요</div>
+          <div class="send-btn stop"></div>
+        </div>
+      </div>
+      <div class="home-indicator transparent"></div>
+    </div>
+
+    <!-- ============================================================
+         화면 6 (1:3616) — 분석 결과 정리 중
+    ============================================================ -->
+    <div class="screen" data-screen="6">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="loading-profile">
+          <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+          <div class="ai-name">분석 결과 정리 중</div>
+        </div>
+      </div>
+      <div class="input-set-floating">
+        <div class="input-floating disabled">
+          <div class="alert-icon">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#696969" stroke-width="1.5"/><path d="M8 5 V8.5" stroke="#696969" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="0.8" fill="#696969"/></svg>
+          </div>
+          <div class="input-placeholder">분석중에는 메시지를 보낼 수 없어요</div>
+          <div class="send-btn stop"></div>
+        </div>
+      </div>
+      <div class="home-indicator transparent"></div>
+    </div>
+
+    <!-- ============================================================
+         화면 7 (1:3788) — 최종 분석 결과 (긴 답변)
+    ============================================================ -->
+    <div class="screen" data-screen="7">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+          <div class="ai-bubble">
+            <div class="ai-text">두 분의 대화를 살펴본 결과, 싸움의 핵심 원인은 감정 표현 방식의 차이 + 타이밍 불일치에서 발생한 것으로 보입니다. 아래는 대화에서 반복적으로 등장한 패턴들입니다.</div>
+            <div class="ai-spacer"></div>
+            <div class="ai-text bold">✔️  1. "너 왜 갑자기 말투 바뀌었어?"</div>
+            <div class="ai-spacer s8"></div>
+            <div class="ai-text">여기서 갈등이 본격적으로 시작됐습니다.
+당신이 약간 예민한 상태였고, 남자친구는 그 변화를 즉각적으로 캐치하지 못한 것 같았습니다.</div>
+            <div class="ai-spacer s8"></div>
+            <div class="ai-text">남자친구 입장에서는 "정확히 뭐가 문제인지" 파악이 안 되는 상태였고, 그게 답답함 → 방어적 태도 → 싸움으로 이어진 구조입니다.</div>
+            <div class="ai-spacer s20"></div>
+            <div class="ai-text bold">✔️ 2. "너는 왜 내가 말한 걸 그대로 안 받아?"</div>
+            <div class="ai-spacer s5"></div>
+            <div class="ai-spacer s5"></div>
+            <div class="ai-text">이 부분에서는 감정 해석 방식의 차이가 드러납니다.
+당신은 자신의 말을 있는 그대로 받아주길 원했지만, 남자친구는 그 말의 이면이나 맥락을 파악하려고 하면서 질문하거나 해석을 덧붙이는 경향이 있었습니다.</div>
+            <div class="ai-spacer"></div>
+            <div class="action-btns">
+              <div class="chip">답장 내용 추천해줘</div>
+            </div>
+            <div class="ai-spacer s20"></div>
+            <div class="action-source">
+              <div class="feedback-row">
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></svg></div>
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><g transform="rotate(180 10 10)"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></g></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="height:24px;"></div>
+      </div>
+      <div class="input-set-floating gradient-bg">
+        <div class="input-floating">
+          <div class="input-placeholder" style="opacity:0.4;">카나나에게 물어보세요</div>
+          <div class="send-btn">
+            <svg width="14" height="16" viewBox="0 0 14 16" fill="none"><path d="M7 14 L7 2 M2 7 L7 2 L12 7" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="home-indicator blue-bg"></div>
+    </div>
+
+    <!-- ============================================================
+         화면 E1 (1:3636) — 에러 상태
+    ============================================================ -->
+    <div class="screen" data-screen="E1">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+          <div class="ai-bubble">
+            <div class="ai-text">알 수 없는 오류로 대화 분석에 실패했어요. 잠시 후 다시 시도해 주세요.</div>
+            <div class="ai-spacer s20"></div>
+            <div class="action-source">
+              <div class="feedback-row">
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></svg></div>
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><g transform="rotate(180 10 10)"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></g></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="input-set-floating">
+        <div class="input-floating">
+          <div class="input-placeholder">카나나에게 물어보세요</div>
+          <div class="send-btn">
+            <svg width="14" height="16" viewBox="0 0 14 16" fill="none"><path d="M7 14 L7 2 M2 7 L7 2 L12 7" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="home-indicator transparent"></div>
+    </div>
+
+    <!-- ============================================================
+         화면 E2 (1:3670) — 분석할 내용 없음 (active 버튼)
+    ============================================================ -->
+    <div class="screen" data-screen="E2">
+      <div class="top-bar">
+        <div class="status-bar">
+          <div class="status-time">9:41</div>
+          <div style="width:125px;"></div>
+          <div class="status-icons">
+            <svg width="78" height="13" viewBox="0 0 78 13" fill="none"><rect x="0" y="8" width="3" height="5" rx="0.5" fill="#000"/><rect x="5" y="6" width="3" height="7" rx="0.5" fill="#000"/><rect x="10" y="3" width="3" height="10" rx="0.5" fill="#000"/><rect x="15" y="0" width="3" height="13" rx="0.5" fill="#000"/><path d="M28 6 Q34 0 40 6" stroke="#000" stroke-width="1.5" fill="none"/><path d="M30 8 Q34 4 38 8" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="34" cy="11" r="1" fill="#000"/><rect x="50" y="2" width="25" height="11" rx="2.5" stroke="#000" stroke-width="1" fill="none"/><rect x="51.5" y="3.5" width="22" height="8" rx="1.5" fill="#000"/><rect x="76" y="5" width="1.5" height="5" rx="0.5" fill="#000"/></svg>
+          </div>
+        </div>
+        <div class="gnb">
+          <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6L18 18M18 6L6 18" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="gnb-title">Kanana</div>
+          <div class="gnb-right">
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12 a9 9 0 1 1 3 6.7 M3 12 V7 M3 12 H8" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+            <div class="gnb-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="#191919" stroke-width="2" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="feed-pill-wrap"><span class="feed-pill">새로운 주제로 대화를 시작할게요.</span></div>
+        <div class="user-bubble-wrap"><div class="user-bubble">내가 남친한테 뭘 그렇게 잘못한건데?</div></div>
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+          <div class="ai-bubble">
+            <div class="ai-text">갈등이 있었나요? 제가 남자친구분과의 최근 채팅을 분석해서 정확한 진단을 드릴 수 있어요. 남자친구와 채팅을 나눈 채팅방을 선택해주세요.</div>
+            <div class="ai-spacer"></div>
+            <div class="action-btns">
+              <div class="chip">채팅방 선택하기</div>
+            </div>
+            <div class="ai-spacer s20"></div>
+            <div class="action-source">
+              <div class="feedback-row">
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></svg></div>
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><g transform="rotate(180 10 10)"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></g></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ai-message">
+          <div class="ai-profile">
+            <div class="ai-avatar"><svg viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="6" fill="white"/></svg></div>
+            <div class="ai-name">Kanana</div>
+          </div>
+          <div class="ai-bubble">
+            <div class="ai-text">선택한 범위 내에서는 분석할 내용을 찾기 어려워요. 채팅방이나 기간을 변경해서 다시 시도할 수 있어요.</div>
+            <div class="ai-spacer s20"></div>
+            <div class="action-source">
+              <div class="feedback-row">
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></svg></div>
+                <div class="feedback-btn"><svg viewBox="0 0 20 20" fill="none"><g transform="rotate(180 10 10)"><path d="M5 9 L5 15 Q5 16 6 16 L8 16 L8 7 L6 7 Q5 7 5 8 Z M9 7 L9 16 L13 16 Q14 16 14.5 15 L16 11 Q16.5 9 14.5 9 L11 9 L11.5 5 Q12 4 11 4 Q10 4 9.5 5 Z" stroke="#191919" stroke-width="1" fill="none"/></g></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="height:24px;"></div>
+      </div>
+      <div class="input-set-floating">
+        <div class="input-floating">
+          <div class="input-placeholder">카나나에게 물어보세요</div>
+          <div class="send-btn">
+            <svg width="14" height="16" viewBox="0 0 14 16" fill="none"><path d="M7 14 L7 2 M2 7 L7 2 L12 7" stroke="#191919" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="home-indicator transparent"></div>
+    </div>
+
+    <!-- Tap indicator -->
+    <div class="tap-indicator" id="tapInd"></div>
+  </div>
+</div>
+
+<div class="footer-info">
+  <strong>Happy path (자동 재생):</strong> 1 → 2 → 3 → 4 → 5 → 6 → 7 (분석 성공)<br>
+  <strong>분기 화면:</strong> E1 (오류 발생) · E2 (분석 불가, 채팅방 변경 필요)<br><br>
+  키보드: ← → 이동 · Space 재생/정지 · R 리셋
+</div>
+
+<script>
+  const happyPath = ['1','2','3','4','5','6','7'];
+  let currentIdx = 0;
+  let autoPlay = false;
+  let timers = [];
+
+  const $ = (id) => document.getElementById(id);
+  const stepInd = $('stepInd');
+  const autoBtn = $('autoBtn');
+  const progress = $('progress');
+  const tapInd = $('tapInd');
+
+  function clearTimers() {
+    timers.forEach(t => clearTimeout(t));
+    timers = [];
+  }
+
+  function showScreen(key) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const target = document.querySelector(`[data-screen="${key}"]`);
+    if (target) target.classList.add('active');
+
+    const idx = happyPath.indexOf(key);
+    if (idx >= 0) {
+      currentIdx = idx;
+      stepInd.textContent = `${idx + 1} / ${happyPath.length}`;
+      progress.style.width = `${((idx + 1) / happyPath.length) * 100}%`;
+    } else {
+      stepInd.textContent = `분기 (${key})`;
+      progress.style.width = '100%';
+    }
+  }
+
+  function showTap(targetEl) {
+    if (!targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const containerRect = $('container').getBoundingClientRect();
+    tapInd.style.left = (rect.left + rect.width/2 - containerRect.left) + 'px';
+    tapInd.style.top = (rect.top + rect.height/2 - containerRect.top) + 'px';
+    tapInd.classList.remove('active');
+    void tapInd.offsetWidth;
+    tapInd.classList.add('active');
+  }
+
+  function next() {
+    if (currentIdx < happyPath.length - 1) {
+      showScreen(happyPath[currentIdx + 1]);
+    } else if (autoPlay) {
+      stopAuto();
+    }
+  }
+  function prev() {
+    if (currentIdx > 0) showScreen(happyPath[currentIdx - 1]);
+  }
+  function reset() {
+    stopAuto();
+    showScreen('1');
+  }
+
+  function startAuto() {
+    autoPlay = true;
+    autoBtn.textContent = '⏸ 일시정지';
+    autoBtn.classList.remove('primary');
+    runTick();
+  }
+  function stopAuto() {
+    autoPlay = false;
+    autoBtn.textContent = '▶ 자동 재생 (Happy Path)';
+    autoBtn.classList.add('primary');
+    clearTimers();
+    tapInd.classList.remove('active');
+  }
+
+  function tickAt(delay, fn) {
+    if (!autoPlay) return;
+    timers.push(setTimeout(() => { if (autoPlay) fn(); }, delay));
+  }
+
+  function runTick() {
+    const cur = happyPath[currentIdx];
+    if (cur === '1') {
+      tickAt(1500, () => showTap($('screen1-cta')));
+      tickAt(2300, next);
+    } else if (cur === '2') {
+      tickAt(1200, () => {
+        const item = $('boyfriend2');
+        showTap(item);
+      });
+      tickAt(1800, () => {
+        const item = $('boyfriend2');
+        if (item) item.classList.add('selected');
+      });
+      tickAt(2700, next);
+    } else if (cur === '3') {
+      tickAt(1500, () => showTap($('screen3-cta')));
+      tickAt(2300, next);
+    } else if (cur === '4') {
+      tickAt(2000, () => showTap($('screen4-cta')));
+      tickAt(2800, next);
+    } else if (cur === '5') {
+      tickAt(2500, next);
+    } else if (cur === '6') {
+      tickAt(2300, next);
+    } else if (cur === '7') {
+      tickAt(5000, () => {
+        if (autoPlay) {
+          showScreen('1');
+          tickAt(800, runTick);
+        }
+      });
+    }
+  }
+
+  // Override showScreen to also auto-tick
+  const _showScreen = showScreen;
+  showScreen = function(key) {
+    _showScreen(key);
+    if (autoPlay && happyPath.includes(key)) {
+      clearTimers();
+      runTick();
+    }
+  };
+
+  // Event handlers
+  $('nextBtn').addEventListener('click', () => { stopAuto(); next(); });
+  $('prevBtn').addEventListener('click', () => { stopAuto(); prev(); });
+  $('resetBtn').addEventListener('click', reset);
+  $('autoBtn').addEventListener('click', () => autoPlay ? stopAuto() : startAuto());
+  $('errorBtn').addEventListener('click', () => { stopAuto(); showScreen('E1'); });
+  $('emptyBtn').addEventListener('click', () => { stopAuto(); showScreen('E2'); });
+
+  $('screen1-cta').addEventListener('click', () => { stopAuto(); next(); });
+  $('screen3-cta').addEventListener('click', () => { stopAuto(); next(); });
+  $('screen4-cta').addEventListener('click', () => { stopAuto(); next(); });
+
+  // Manual chat selection
+  document.querySelectorAll('#chatList2 .chat-item').forEach(item => {
+    item.addEventListener('click', () => {
+      stopAuto();
+      document.querySelectorAll('#chatList2 .chat-item').forEach(i => i.classList.remove('selected'));
+      item.classList.add('selected');
+      // After selection, advance to screen 3
+      setTimeout(next, 500);
+    });
+  });
+
+  // Keyboard
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { stopAuto(); next(); }
+    else if (e.key === 'ArrowLeft') { stopAuto(); prev(); }
+    else if (e.key === ' ') { e.preventDefault(); $('autoBtn').click(); }
+    else if (e.key === 'r' || e.key === 'R') reset();
+  });
+</script>
+
+</body>
+</html>
